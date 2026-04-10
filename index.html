@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aprendiendo a Restar con Reserva</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #f0f9ff;
+            overflow-x: hidden;
+        }
+
+        .number-box {
+            width: 70px;
+            height: 90px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.8rem;
+            font-weight: 700;
+            border-radius: 12px;
+            background: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        /* Estilos para el tachado y reserva */
+        .scratched {
+            color: #94a3b8;
+            opacity: 0.5;
+        }
+
+        .scratched::after {
+            content: "";
+            position: absolute;
+            width: 80%;
+            height: 4px;
+            background-color: #ef4444;
+            transform: rotate(-35deg);
+            border-radius: 2px;
+        }
+
+        .borrow-note {
+            position: absolute;
+            top: -50px;
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: #ef4444;
+            background: #fee2e2;
+            padding: 2px 10px;
+            border-radius: 8px;
+            border: 2px solid #fca5a5;
+            z-index: 10;
+            animation: bounceIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes bounceIn {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .input-res {
+            width: 70px;
+            height: 90px;
+            text-align: center;
+            font-size: 2.8rem;
+            border: 3px solid #cbd5e1;
+            border-radius: 12px;
+            outline: none;
+            transition: all 0.2s;
+            font-weight: 700;
+        }
+
+        .input-res:focus {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+        }
+
+        .shake {
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            z-index: 1000;
+        }
+
+        .timer-badge {
+            background: #1e293b;
+            color: #fbbf24;
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-family: monospace;
+            font-size: 1.25rem;
+            font-weight: bold;
+        }
+
+        .character-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 9999;
+            background-color: rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(4px);
+        }
+
+        .character-pop-center {
+            animation: popAndFade 2.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes popAndFade {
+            0% { transform: scale(0) rotate(-20deg); opacity: 0; }
+            15% { transform: scale(1.2) rotate(5deg); opacity: 1; }
+            25% { transform: scale(1) rotate(0deg); opacity: 1; }
+            75% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0.6) translateY(-50px); opacity: 0; }
+        }
+
+        .char-img-large {
+            width: 350px;
+            height: 350px;
+            object-fit: contain;
+            filter: drop-shadow(0 20px 40px rgba(0,0,0,0.3));
+        }
+
+        .error-x {
+            font-size: 12rem;
+            color: #ef4444;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10000;
+            pointer-events: none;
+            animation: xSplat 0.6s ease-out forwards;
+        }
+
+        @keyframes xSplat {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+            50% { transform: translate(-50%, -50%) scale(1.4); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4">
+
+    <!-- Header & Timer -->
+    <header class="text-center mb-6 mt-4 w-full max-w-2xl flex flex-col items-center">
+        <h1 class="text-4xl font-bold text-blue-600 mb-2">¡Aventura Matemática! 🎵</h1>
+        
+        <div class="flex items-center gap-4 mt-2">
+            <div class="timer-badge">
+                <i class="fas fa-stopwatch mr-2"></i><span id="timer">00:00</span>
+            </div>
+            <div class="bg-white px-4 py-2 rounded-full shadow text-blue-600 font-bold">
+                Aciertos: <span id="score">0</span>
+            </div>
+            <div>
+                <!-- Botón Nuevo Ejercicio -->
+                <button onclick="generateProblem()" title="Cargar otro ejercicio"
+                    class="bg-orange-500 hover:bg-orange-600 text-white w-16 h-16 rounded-2xl shadow-lg transition transform active:scale-90 flex items-center justify-center">
+                    <i class="fas fa-redo-alt text-2xl"></i>
+                </button>
+            </div>
+            <div>
+                <button onclick="checkAnswer()" title="Verificar resultado"
+                    class="bg-yellow-400 hover:bg-yellow-500 text-white w-16 h-16 rounded-2xl shadow-lg transition transform active:scale-90 flex items-center justify-center">
+                    <i class="fas fa-play text-2xl"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Game Card -->
+    <main class="bg-white p-8 rounded-3xl shadow-xl max-w-xl w-full border-4 border-blue-100 relative">
+        
+        <div class="flex justify-center mb-8">
+            <div class="px-6 py-2 bg-green-100 text-green-700 rounded-full font-bold border-2 border-green-200">
+                Modo: Restas de 2 dígitos
+            </div>
+        </div>
+
+        <div id="exercise-container" class="flex flex-col items-center">
+            
+            <!-- Estructura de la Resta Centrada -->
+            <div class="relative flex items-center justify-center gap-6">
+                
+                <!-- Signo Menos -->
+                <div class="text-5xl font-bold text-gray-300 absolute -left-12 top-1/2 -translate-y-1/2">
+                    -
+                </div>
+
+                <!-- Columnas D y U -->
+                <div class="grid grid-cols-2 gap-4">
+                    
+                    <!-- Etiquetas -->
+                    <div class="text-center text-xl font-black text-blue-400">D</div>
+                    <div class="text-center text-xl font-black text-red-400">U</div>
+
+                    <!-- Fila 1 (Minuendo) -->
+                    <div id="m-d" class="number-box">
+                        <span id="m-d-val">-</span>
+                        <div id="m-d-borrow" class="borrow-note hidden"></div>
+                    </div>
+                    <div id="m-u" class="number-box">
+                        <span id="m-u-val">-</span>
+                        <div id="m-u-borrow" class="borrow-note hidden" style="color: #10b981; background: #ecfdf5; border-color: #6ee7b7;"></div>
+                    </div>
+
+                    <!-- Fila 2 (Sustraendo) -->
+                    <div id="s-d" class="number-box text-gray-600">-</div>
+                    <div id="s-u" class="number-box text-gray-600">-</div>
+
+                    <!-- Línea de la resta -->
+                    <div class="col-span-2 h-1.5 bg-gray-800 rounded-full my-2"></div>
+
+                    <!-- Fila de Resultados -->
+                    <input type="number" id="res-d" class="input-res" oninput="limitInput(this)">
+                    <input type="number" id="res-u" class="input-res" oninput="limitInput(this)">
+                </div>
+
+            </div>
+
+            <div id="feedback" class="h-8 text-lg font-bold mt-6"></div>
+        </div>
+
+        <!-- Acciones de Ayuda -->
+        <div class="mt-8 flex flex-col items-center gap-4">
+            <button id="btn-help" onclick="toggleVisualHelp()" class="hidden px-6 py-2 bg-purple-100 text-purple-700 rounded-full font-bold border-2 border-purple-200 hover:bg-purple-200 transition">
+                <i class="fas fa-magic mr-2"></i>¿Necesitas pedir prestado?
+            </button>
+            <div class="p-4 bg-blue-50 rounded-2xl border border-blue-100 text-center w-full">
+                <p id="help-text" class="text-blue-700 font-medium italic">
+                    "¡Tú puedes! Si el número de abajo es mayor, pide prestado a la decena."
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Character Overlay (Center) -->
+    <div id="character-overlay" class="character-overlay">
+        <img id="char-image" src="" alt="Personaje Aleatorio" class="char-img-large">
+        <div id="success-message" class="bg-white px-8 py-3 rounded-full shadow-2xl text-3xl font-bold text-green-600 mt-6 border-4 border-green-100 uppercase tracking-widest">
+            ¡LO LOGRASTE!
+        </div>
+    </div>
+
+    <div id="error-overlay"></div>
+
+    <!-- Audio Elements -->
+    <audio id="snd-success" src="https://assets.mixkit.co/active_storage/sfx/2013/2013-preview.mp3"></audio>
+    <audio id="snd-error" src="https://assets.mixkit.co/active_storage/sfx/212/212-preview.mp3"></audio>
+
+    <script>
+        const MIS_IMAGENES = [
+            'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTqeM8m986RdzdgRdwM9WMg1vJQxCJr2I-o0g&s',
+            'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSc8ZYBs4Dca1LYzchEnqi6XhnmorWY5MAYdg&s',
+            'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSLOEDQA1QzICGag4LVrlreTrJulJz5q0trBw&s',
+            'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR3KKXQIu7HmeUlzyc543ArgExX9RGhxSCL8Q&s'
+        ];
+
+        let currentProblem = { m: 0, s: 0 };
+        let startTime;
+        let timerInterval;
+        let score = 0;
+        let helpActive = false;
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            startTime = Date.now();
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        function updateTimer() {
+            const now = Date.now();
+            const diff = Math.floor((now - startTime) / 1000);
+            const mins = Math.floor(diff / 60).toString().padStart(2, '0');
+            const secs = (diff % 60).toString().padStart(2, '0');
+            document.getElementById('timer').innerText = `${mins}:${secs}`;
+        }
+
+        function generateProblem() {
+            let m, s;
+            // Generar restas de 2 dígitos con reserva
+            const u1 = Math.floor(Math.random() * 5); 
+            const u2 = Math.floor(Math.random() * 5) + 5; 
+            const d1 = Math.floor(Math.random() * 7) + 2; 
+            const d2 = Math.floor(Math.random() * (d1 - 1)) + 1;
+            m = d1 * 10 + u1;
+            s = d2 * 10 + u2;
+
+            currentProblem = { m, s };
+            helpActive = false;
+            displayProblem();
+            clearInputs();
+            startTimer();
+            hideCharacter();
+            resetVisualHelp();
+        }
+
+        function displayProblem() {
+            const mStr = currentProblem.m.toString().padStart(2, '0');
+            const sStr = currentProblem.s.toString().padStart(2, '0');
+
+            document.getElementById('m-d-val').innerText = mStr[0];
+            document.getElementById('m-u-val').innerText = mStr[1];
+            document.getElementById('s-d').innerText = sStr[0];
+            document.getElementById('s-u').innerText = sStr[1];
+
+            const mu = currentProblem.m % 10;
+            const su = currentProblem.s % 10;
+            
+            if (mu < su) {
+                document.getElementById('btn-help').classList.remove('hidden');
+            } else {
+                document.getElementById('btn-help').classList.add('hidden');
+            }
+        }
+
+        function toggleVisualHelp() {
+            const mu = currentProblem.m % 10;
+            const md = Math.floor(currentProblem.m / 10) % 10;
+            const dVal = document.getElementById('m-d-val');
+            const dBorrow = document.getElementById('m-d-borrow');
+            const uVal = document.getElementById('m-u-val');
+            const uBorrow = document.getElementById('m-u-borrow');
+
+            if (!helpActive) {
+                dVal.classList.add('scratched');
+                dBorrow.innerText = md - 1;
+                dBorrow.classList.remove('hidden');
+                uBorrow.innerText = "1" + mu;
+                uBorrow.classList.remove('hidden');
+                uVal.style.opacity = "0.2";
+                helpActive = true;
+            } else {
+                resetVisualHelp();
+            }
+        }
+
+        function resetVisualHelp() {
+            document.getElementById('m-d-val').classList.remove('scratched');
+            document.getElementById('m-d-borrow').classList.add('hidden');
+            document.getElementById('m-u-borrow').classList.add('hidden');
+            document.getElementById('m-u-val').style.opacity = "1";
+            helpActive = false;
+        }
+
+        function clearInputs() {
+            ['res-d', 'res-u'].forEach(id => {
+                const el = document.getElementById(id);
+                el.value = '';
+                el.blur();
+            });
+            document.getElementById('feedback').innerText = '';
+        }
+
+        function limitInput(el) {
+            if (el.value.length > 1) el.value = el.value.slice(-1);
+            if (el.value !== "") {
+                if (el.id === "res-u") document.getElementById('res-d').focus();
+            }
+        }
+
+        function checkAnswer() {
+            const rd = document.getElementById('res-d').value || "0";
+            const ru = document.getElementById('res-u').value || "0";
+            const userRes = parseInt(rd + ru);
+            const correctRes = currentProblem.m - currentProblem.s;
+
+            if (userRes === correctRes) handleSuccess();
+            else handleError();
+        }
+
+        function handleSuccess() {
+            clearInterval(timerInterval);
+            score++;
+            document.getElementById('score').innerText = score;
+            document.getElementById('snd-success').currentTime = 0;
+            document.getElementById('snd-success').play().catch(() => {});
+            showCharacterInCenter();
+            createConfetti();
+            setTimeout(() => generateProblem(), 2900);
+        }
+
+        function handleError() {
+            document.getElementById('snd-error').currentTime = 0;
+            document.getElementById('snd-error').play().catch(() => {});
+            const overlay = document.getElementById('error-overlay');
+            overlay.innerHTML = '<div class="error-x">❌</div>';
+            setTimeout(() => overlay.innerHTML = '', 600);
+            const container = document.getElementById('exercise-container');
+            container.classList.add('shake');
+            setTimeout(() => container.classList.remove('shake'), 500);
+        }
+
+        function showCharacterInCenter() {
+            const randomImg = MIS_IMAGENES[Math.floor(Math.random() * MIS_IMAGENES.length)];
+            const overlay = document.getElementById('character-overlay');
+            const imgEl = document.getElementById('char-image');
+            const msg = document.getElementById('success-message');
+            const messages = ["¡EXCELENTE!", "¡MUY BIEN!", "¡GENIAL!", "¡FANTÁSTICO!"];
+            
+            msg.innerText = messages[Math.floor(Math.random() * messages.length)];
+            imgEl.src = randomImg;
+            overlay.style.display = 'flex';
+            overlay.classList.add('character-pop-center');
+
+            setTimeout(() => {
+                overlay.style.display = 'none';
+                overlay.classList.remove('character-pop-center');
+            }, 2800);
+        }
+
+        function hideCharacter() {
+            document.getElementById('character-overlay').style.display = 'none';
+        }
+
+        function createConfetti() {
+            for (let i = 0; i < 70; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.top = '-10px';
+                confetti.style.backgroundColor = `hsl(${Math.random() * 360}, 80%, 50%)`;
+                confetti.style.width = Math.random() * 12 + 6 + 'px';
+                confetti.style.height = confetti.style.width;
+                confetti.style.borderRadius = i % 2 === 0 ? '50%' : '0%';
+                document.body.appendChild(confetti);
+                confetti.animate([
+                    { transform: `translate3d(0,0,0) rotate(0deg)`, opacity: 1 },
+                    { transform: `translate3d(${Math.random() * 400 - 200}px, 100vh, 0) rotate(${Math.random() * 1200}deg)`, opacity: 0 }
+                ], { duration: 2800, easing: 'cubic-bezier(0, .9, .57, 1)' }).onfinish = () => confetti.remove();
+            }
+        }
+
+        window.onload = () => generateProblem();
+    </script>
+</body>
+</html>
